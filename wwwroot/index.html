@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TalentFlow ATS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #0e0e0f;
+    --surface: #17171a;
+    --surface2: #1f1f24;
+    --border: #2a2a30;
+    --accent: #c8f135;
+    --accent2: #7c3aed;
+    --text: #f0f0f0;
+    --muted: #6b6b78;
+    --danger: #f87171;
+    --col-new: #3b82f6;
+    --col-screen: #f59e0b;
+    --col-interview: #8b5cf6;
+    --col-offer: #10b981;
+    --col-rejected: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; }
+  h1,h2,h3 { font-family: 'DM Serif Display', serif; }
+
+  /* LAYOUT */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 240px; min-height: 100vh; background: var(--surface);
+    border-right: 1px solid var(--border); padding: 28px 20px;
+    display: flex; flex-direction: column; gap: 8px; position: fixed; top: 0; left: 0; height: 100vh;
+  }
+  .sidebar-logo { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--accent); margin-bottom: 24px; display: flex; align-items: center; gap: 8px; }
+  .sidebar-logo span { font-size: 11px; color: var(--muted); font-family: 'DM Sans', sans-serif; display: block; }
+  .nav-item {
+    padding: 10px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500;
+    color: var(--muted); transition: all .15s; display: flex; align-items: center; gap: 10px;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: var(--accent); color: #0e0e0f; }
+  .nav-icon { font-size: 16px; }
+  .main { margin-left: 240px; flex: 1; padding: 32px 36px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 32px; }
+  .topbar h2 { font-size: 28px; }
+  .badge { background: var(--accent2); color: #fff; font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 99px; }
+  .user-pill { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 99px; padding: 6px 14px 6px 8px; font-size: 13px; cursor: pointer; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #0e0e0f; }
+
+  /* BUTTONS */
+  .btn { padding: 9px 18px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s; font-family: 'DM Sans', sans-serif; }
+  .btn-primary { background: var(--accent); color: #0e0e0f; }
+  .btn-primary:hover { opacity: .85; }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--text); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  /* CARDS */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .stat-num { font-family: 'DM Serif Display', serif; font-size: 36px; color: var(--accent); }
+  .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* FORMS */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; z-index: 100; backdrop-filter: blur(4px); }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; width: 480px; max-height: 90vh; overflow-y: auto; }
+  .modal h3 { margin-bottom: 20px; font-size: 20px; }
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .5px; }
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 14px; color: var(--text); font-size: 14px; font-family: 'DM Sans', sans-serif;
+    outline: none; transition: border-color .15s;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--accent); }
+  .form-group textarea { resize: vertical; min-height: 80px; }
+  .form-row { display: flex; gap: 12px; }
+  .form-row .form-group { flex: 1; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  td { padding: 12px 14px; font-size: 13px; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+
+  /* KANBAN */
+  .kanban-wrapper { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 16px; }
+  .kanban-col { min-width: 240px; max-width: 240px; }
+  .kanban-col-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding: 0 4px; }
+  .kanban-col-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+  .kanban-count { background: var(--surface2); border: 1px solid var(--border); font-size: 11px; padding: 2px 8px; border-radius: 99px; color: var(--muted); }
+  .kanban-col-body { display: flex; flex-direction: column; gap: 8px; }
+  .kanban-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+    cursor: pointer; transition: all .15s; position: relative;
+  }
+  .kanban-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .kc-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .kc-job { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+  .kc-linkedin { font-size: 11px; color: #60a5fa; text-decoration: none; }
+  .kc-linkedin:hover { text-decoration: underline; }
+  .stage-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+
+  /* FILTERS */
+  .filters { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; flex-wrap: wrap; }
+  .filter-input { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; color: var(--text); font-size: 13px; outline: none; font-family: 'DM Sans', sans-serif; width: 200px; }
+  .filter-input:focus { border-color: var(--accent); }
+
+  /* LOGIN */
+  .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg); }
+  .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 40px; width: 400px; }
+  .login-title { font-size: 32px; margin-bottom: 6px; }
+  .login-sub { color: var(--muted); font-size: 14px; margin-bottom: 32px; }
+  .error-msg { background: rgba(248,113,113,.1); border: 1px solid var(--danger); color: var(--danger); padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; }
+  .success-msg { background: rgba(16,185,129,.1); border: 1px solid #10b981; color: #10b981; padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; }
+
+  /* STAGE COLORS */
+  .stage-new { color: var(--col-new); }
+  .stage-screen { color: var(--col-screen); }
+  .stage-interview { color: var(--col-interview); }
+  .stage-offer { color: var(--col-offer); }
+  .stage-rejected { color: var(--col-rejected); }
+  .stage-pill { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 99px; text-transform: uppercase; letter-spacing: .3px; }
+  .sp-new { background: rgba(59,130,246,.15); color: var(--col-new); }
+  .sp-screen { background: rgba(245,158,11,.15); color: var(--col-screen); }
+  .sp-interview { background: rgba(139,92,246,.15); color: var(--col-interview); }
+  .sp-offer { background: rgba(16,185,129,.15); color: var(--col-offer); }
+  .sp-rejected { background: rgba(239,68,68,.15); color: var(--col-rejected); }
+
+  /* MISC */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .empty-state div { font-size: 40px; margin-bottom: 12px; }
+  .setup-card { background: var(--surface); border: 1px solid #c8f135; border-radius: 16px; padding: 24px; max-width: 700px; margin: 40px auto; }
+  .setup-card h3 { color: var(--accent); margin-bottom: 12px; }
+  .setup-card pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 12px; color: var(--muted); overflow-x: auto; margin: 8px 0; }
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  select option { background: var(--surface2); }
+  .col-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+
+// ─── SUPABASE CONFIG ──────────────────────────────────────────────────────────
+// Replace these with your own Supabase project credentials
+const SUPABASE_URL = 'https://vxvxikyvyzagabmcranu.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ4dnhpa3l2eXphZ2FibWNyYW51Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE4NzcwMzcsImV4cCI6MjA4NzQ1MzAzN30.hvfZ_X9tmrZ5fteUzcr2Jn3QVwhTzkJLyAav4CpTh0g';
+
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const STAGES = [
+  { id: 'new',       label: 'Ny',           color: '#3b82f6' },
+  { id: 'screen',    label: 'Urval',         color: '#f59e0b' },
+  { id: 'interview', label: 'Intervju',      color: '#8b5cf6' },
+  { id: 'offer',     label: 'Erbjudande',    color: '#10b981' },
+  { id: 'rejected',  label: 'Avvisad',       color: '#ef4444' },
+];
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+const initials = (name) => name ? name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2) : '?';
+const stagePillClass = (s) => ({ new:'sp-new', screen:'sp-screen', interview:'sp-interview', offer:'sp-offer', rejected:'sp-rejected' }[s] || 'sp-new');
+const stageLabel = (s) => STAGES.find(x=>x.id===s)?.label || s;
+const stageColor = (s) => STAGES.find(x=>x.id===s)?.color || '#888';
+
+// ─── SETUP CHECK ─────────────────────────────────────────────────────────────
+function SetupPrompt({ onConfigured }) {
+  const [url, setUrl] = useState('');
+  const [key, setKey] = useState('');
+  return (
+    <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',background:'var(--bg)'}}>
+      <div className="setup-card">
+        <h3>⚙️ Konfigurera Supabase</h3>
+        <p style={{color:'var(--muted)',fontSize:14,marginBottom:16}}>
+          Ange dina Supabase-uppgifter för att komma igång. Skapa ett gratis konto på <a href="https://supabase.com" target="_blank" style={{color:'var(--accent)'}}>supabase.com</a>.
+        </p>
+        <div className="form-group">
+          <label>Supabase URL</label>
+          <input placeholder="https://xxx.supabase.co" value={url} onChange={e=>setUrl(e.target.value)} />
+        </div>
+        <div className="form-group">
+          <label>Supabase Anon Key</label>
+          <input placeholder="eyJ..." value={key} onChange={e=>setKey(e.target.value)} />
+        </div>
+        <button className="btn btn-primary" style={{width:'100%'}} onClick={()=>{ if(url&&key) onConfigured(url,key); }}>
+          Anslut
+        </button>
+        <hr style={{borderColor:'var(--border)',margin:'20px 0'}} />
+        <p style={{color:'var(--muted)',fontSize:13,marginBottom:8}}>Kör detta SQL i Supabase SQL Editor för att skapa tabeller:</p>
+        <pre>{`-- Profiles table (extends auth.users)
+create table profiles (
+  id uuid primary key references auth.users on delete cascade,
+  email text,
+  full_name text,
+  role text default 'customer' check (role in ('admin','customer')),
+  created_at timestamptz default now()
+);
+alter table profiles enable row level security;
+create policy "Users can see own profile" on profiles for select using (auth.uid() = id);
+create policy "Admins see all" on profiles for all using (
+  exists (select 1 from profiles where id = auth.uid() and role = 'admin')
+);
+
+-- Jobs table
+create table jobs (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid references profiles(id) on delete cascade,
+  title text not null,
+  description text,
+  location text,
+  employment_type text,
+  status text default 'open' check (status in ('open','closed')),
+  created_at timestamptz default now()
+);
+alter table jobs enable row level security;
+create policy "Owner or admin access jobs" on jobs for all using (
+  auth.uid() = owner_id or
+  exists (select 1 from profiles where id = auth.uid() and role = 'admin')
+);
+
+-- Candidates table
+create table candidates (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid references jobs(id) on delete cascade,
+  owner_id uuid references profiles(id) on delete cascade,
+  full_name text not null,
+  email text,
+  phone text,
+  linkedin_url text,
+  stage text default 'new' check (stage in ('new','screen','interview','offer','rejected')),
+  notes text,
+  created_at timestamptz default now()
+);
+alter table candidates enable row level security;
+create policy "Owner or admin access candidates" on candidates for all using (
+  auth.uid() = owner_id or
+  exists (select 1 from profiles where id = auth.uid() and role = 'admin')
+);
+
+-- Trigger to auto-create profile on signup
+create or replace function public.handle_new_user()
+returns trigger as $$
+begin
+  insert into public.profiles (id, email, full_name, role)
+  values (new.id, new.email, new.raw_user_meta_data->>'full_name', coalesce(new.raw_user_meta_data->>'role','customer'));
+  return new;
+end;
+$$ language plpgsql security definer;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();`}</pre>
+      </div>
+    </div>
+  );
+}
+
+// ─── LOGIN ────────────────────────────────────────────────────────────────────
+function Login({ onLogin }) {
+  const [email, setEmail] = useState('');
+  const [pass, setPass] = useState('');
+  const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleLogin = async () => {
+    setLoading(true); setErr('');
+    const { error } = await supabase.auth.signInWithPassword({ email, password: pass });
+    if (error) setErr(error.message);
+    setLoading(false);
+  };
+
+  return (
+    <div className="login-wrap">
+      <div className="login-card">
+        <h1 className="login-title">TalentFlow</h1>
+        <p className="login-sub">Logga in för att hantera dina rekryteringar</p>
+        {err && <div className="error-msg">{err}</div>}
+        <div className="form-group">
+          <label>E-post</label>
+          <input type="email" placeholder="din@email.se" value={email} onChange={e=>setEmail(e.target.value)} onKeyDown={e=>e.key==='Enter'&&handleLogin()} />
+        </div>
+        <div className="form-group">
+          <label>Lösenord</label>
+          <input type="password" placeholder="••••••••" value={pass} onChange={e=>setPass(e.target.value)} onKeyDown={e=>e.key==='Enter'&&handleLogin()} />
+        </div>
+        <button className="btn btn-primary" style={{width:'100%',padding:'12px'}} onClick={handleLogin} disabled={loading}>
+          {loading ? 'Loggar in...' : 'Logga in'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── MODALS ───────────────────────────────────────────────────────────────────
+function Modal({ title, onClose, children }) {
+  return (
+    <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="modal">
+        <h3>{title}</h3>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function CreateUserModal({ onClose, onSave }) {
+  const [form, setForm] = useState({ email:'', full_name:'', password:'', role:'customer' });
+  const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handle = async () => {
+    setLoading(true); setErr('');
+    // Admin creates user via Supabase auth (needs service role in real prod; here we use signUp)
+    const { data, error } = await supabase.auth.signUp({
+      email: form.email, password: form.password,
+      options: { data: { full_name: form.full_name, role: form.role } }
+    });
+    if (error) { setErr(error.message); setLoading(false); return; }
+    onSave(); onClose();
+  };
+
+  const f = (k) => e => setForm({...form,[k]:e.target.value});
+  return (
+    <Modal title="Skapa konto" onClose={onClose}>
+      {err && <div className="error-msg">{err}</div>}
+      <div className="form-row">
+        <div className="form-group"><label>Namn</label><input placeholder="Anna Svensson" value={form.full_name} onChange={f('full_name')} /></div>
+        <div className="form-group"><label>Roll</label>
+          <select value={form.role} onChange={f('role')}>
+            <option value="customer">Kund</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+      </div>
+      <div className="form-group"><label>E-post</label><input type="email" placeholder="anna@foretag.se" value={form.email} onChange={f('email')} /></div>
+      <div className="form-group"><label>Lösenord</label><input type="password" placeholder="Minst 6 tecken" value={form.password} onChange={f('password')} /></div>
+      <div className="modal-actions">
+        <button className="btn btn-ghost" onClick={onClose}>Avbryt</button>
+        <button className="btn btn-primary" onClick={handle} disabled={loading}>{loading?'Sparar...':'Skapa konto'}</button>
+      </div>
+    </Modal>
+  );
+}
+
+function JobModal({ job, onClose, onSave, ownerId }) {
+  const [form, setForm] = useState(job || { title:'', description:'', location:'', employment_type:'fulltime', status:'open' });
+  const [err, setErr] = useState('');
+  const f = (k) => e => setForm({...form,[k]:e.target.value});
+  const handle = async () => {
+    if (!form.title) { setErr('Titel krävs'); return; }
+    let res;
+    if (job) res = await supabase.from('jobs').update({ title:form.title, description:form.description, location:form.location, employment_type:form.employment_type, status:form.status }).eq('id',job.id);
+    else res = await supabase.from('jobs').insert({ ...form, owner_id: ownerId });
+    if (res.error) { setErr(res.error.message); return; }
+    onSave(); onClose();
+  };
+  return (
+    <Modal title={job ? 'Redigera tjänst' : 'Lägg upp tjänst'} onClose={onClose}>
+      {err && <div className="error-msg">{err}</div>}
+      <div className="form-group"><label>Titel *</label><input placeholder="t.ex. Frontendutvecklare" value={form.title} onChange={f('title')} /></div>
+      <div className="form-row">
+        <div className="form-group"><label>Ort</label><input placeholder="Stockholm" value={form.location} onChange={f('location')} /></div>
+        <div className="form-group"><label>Anställningsform</label>
+          <select value={form.employment_type} onChange={f('employment_type')}>
+            <option value="fulltime">Heltid</option>
+            <option value="parttime">Deltid</option>
+            <option value="contract">Konsult</option>
+            <option value="intern">Praktik</option>
+          </select>
+        </div>
+      </div>
+      <div className="form-group"><label>Beskrivning</label><textarea rows={4} placeholder="Beskriv rollen..." value={form.description} onChange={f('description')} /></div>
+      {job && <div className="form-group"><label>Status</label>
+        <select value={form.status} onChange={f('status')}><option value="open">Öppen</option><option value="closed">Stängd</option></select>
+      </div>}
+      <div className="modal-actions">
+        <button className="btn btn-ghost" onClick={onClose}>Avbryt</button>
+        <button className="btn btn-primary" onClick={handle}>Spara</button>
+      </div>
+    </Modal>
+  );
+}
+
+function CandidateModal({ candidate, jobs, onClose, onSave, ownerId }) {
+  const [form, setForm] = useState(candidate || { full_name:'', email:'', phone:'', linkedin_url:'', stage:'new', notes:'', job_id: jobs[0]?.id || '' });
+  const [err, setErr] = useState('');
+  const f = (k) => e => setForm({...form,[k]:e.target.value});
+  const handle = async () => {
+    if (!form.full_name) { setErr('Namn krävs'); return; }
+    let res;
+    if (candidate) res = await supabase.from('candidates').update({ full_name:form.full_name, email:form.email, phone:form.phone, linkedin_url:form.linkedin_url, stage:form.stage, notes:form.notes, job_id:form.job_id }).eq('id',candidate.id);
+    else res = await supabase.from('candidates').insert({ ...form, owner_id: ownerId });
+    if (res.error) { setErr(res.error.message); return; }
+    onSave(); onClose();
+  };
+  return (
+    <Modal title={candidate ? 'Redigera kandidat' : 'Lägg till kandidat'} onClose={onClose}>
+      {err && <div className="error-msg">{err}</div>}
+      <div className="form-row">
+        <div className="form-group"><label>Namn *</label><input placeholder="Anna Svensson" value={form.full_name} onChange={f('full_name')} /></div>
+        <div className="form-group"><label>Tjänst</label>
+          <select value={form.job_id} onChange={f('job_id')}>
+            {jobs.map(j=><option key={j.id} value={j.id}>{j.title}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className="form-row">
+        <div className="form-group"><label>E-post</label><input type="email" placeholder="anna@email.com" value={form.email} onChange={f('email')} /></div>
+        <div className="form-group"><label>Telefon</label><input placeholder="+46 70 000 00 00" value={form.phone} onChange={f('phone')} /></div>
+      </div>
+      <div className="form-group"><label>LinkedIn URL</label><input placeholder="https://linkedin.com/in/..." value={form.linkedin_url} onChange={f('linkedin_url')} /></div>
+      <div className="form-group"><label>Steg</label>
+        <select value={form.stage} onChange={f('stage')}>
+          {STAGES.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}
+        </select>
+      </div>
+      <div className="form-group"><label>Anteckningar</label><textarea rows={3} placeholder="Intryck, kommentarer..." value={form.notes} onChange={f('notes')} /></div>
+      <div className="modal-actions">
+        <button className="btn btn-ghost" onClick={onClose}>Avbryt</button>
+        <button className="btn btn-primary" onClick={handle}>Spara</button>
+      </div>
+    </Modal>
+  );
+}
+
+// ─── VIEWS ────────────────────────────────────────────────────────────────────
+function Dashboard({ profile, jobs, candidates }) {
+  const open = jobs.filter(j=>j.status==='open').length;
+  const thisMonth = candidates.filter(c=> new Date(c.created_at) > new Date(Date.now()-30*24*3600*1000)).length;
+  const stageStats = STAGES.map(s=>({ ...s, count: candidates.filter(c=>c.stage===s.id).length }));
+  return (
+    <div>
+      <div className="grid-3" style={{marginBottom:28}}>
+        <div className="stat-card"><div className="stat-num">{jobs.length}</div><div className="stat-label">Totala tjänster</div></div>
+        <div className="stat-card"><div className="stat-num">{open}</div><div className="stat-label">Öppna tjänster</div></div>
+        <div className="stat-card"><div className="stat-num">{candidates.length}</div><div className="stat-label">Totala kandidater</div></div>
+        <div className="stat-card"><div className="stat-num">{thisMonth}</div><div className="stat-label">Nya denna månad</div></div>
+        <div className="stat-card"><div className="stat-num">{candidates.filter(c=>c.stage==='interview').length}</div><div className="stat-label">På intervjusteg</div></div>
+        <div className="stat-card"><div className="stat-num">{candidates.filter(c=>c.stage==='offer').length}</div><div className="stat-label">Erbjudanden</div></div>
+      </div>
+      <div className="card">
+        <h3 style={{marginBottom:16,fontSize:18}}>Kandidater per steg</h3>
+        <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+          {stageStats.map(s=>(
+            <div key={s.id} style={{background:'var(--surface2)',border:'1px solid var(--border)',borderRadius:10,padding:'14px 20px',minWidth:120}}>
+              <div style={{fontSize:28,fontFamily:'DM Serif Display',color:s.color}}>{s.count}</div>
+              <div style={{fontSize:12,color:'var(--muted)',marginTop:4}}>{s.label}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function JobsView({ profile, jobs, onRefresh, ownerId }) {
+  const [showAdd, setShowAdd] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const del = async (id) => { if(confirm('Ta bort tjänst?')) { await supabase.from('jobs').delete().eq('id',id); onRefresh(); } };
+  const etLabel = { fulltime:'Heltid', parttime:'Deltid', contract:'Konsult', intern:'Praktik' };
+  return (
+    <div>
+      <div className="section-header">
+        <h2 style={{fontSize:24}}>Tjänster</h2>
+        <button className="btn btn-primary" onClick={()=>setShowAdd(true)}>+ Lägg upp tjänst</button>
+      </div>
+      {jobs.length === 0
+        ? <div className="empty-state"><div>📋</div><p>Inga tjänster ännu. Lägg upp din första!</p></div>
+        : <div className="card"><table>
+            <thead><tr><th>Titel</th><th>Ort</th><th>Typ</th><th>Status</th><th>Skapad</th><th></th></tr></thead>
+            <tbody>
+              {jobs.map(j=>(
+                <tr key={j.id}>
+                  <td style={{fontWeight:600}}>{j.title}</td>
+                  <td>{j.location||'–'}</td>
+                  <td>{etLabel[j.employment_type]||j.employment_type}</td>
+                  <td><span className={`stage-pill ${j.status==='open'?'sp-offer':'sp-rejected'}`}>{j.status==='open'?'Öppen':'Stängd'}</span></td>
+                  <td style={{color:'var(--muted)'}}>{new Date(j.created_at).toLocaleDateString('sv')}</td>
+                  <td style={{display:'flex',gap:8}}>
+                    <button className="btn btn-ghost btn-sm" onClick={()=>setEditing(j)}>Redigera</button>
+                    <button className="btn btn-ghost btn-sm" style={{color:'var(--danger)',borderColor:'var(--danger)'}} onClick={()=>del(j.id)}>Ta bort</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+      }
+      {showAdd && <JobModal ownerId={ownerId} onClose={()=>setShowAdd(false)} onSave={onRefresh} />}
+      {editing && <JobModal job={editing} ownerId={ownerId} onClose={()=>setEditing(null)} onSave={onRefresh} />}
+    </div>
+  );
+}
+
+function CandidatesView({ profile, candidates, jobs, onRefresh, ownerId }) {
+  const [showAdd, setShowAdd] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const del = async (id) => { if(confirm('Ta bort kandidat?')) { await supabase.from('candidates').delete().eq('id',id); onRefresh(); } };
+  const jobTitle = (id) => jobs.find(j=>j.id===id)?.title || '–';
+  return (
+    <div>
+      <div className="section-header">
+        <h2 style={{fontSize:24}}>Kandidater</h2>
+        <button className="btn btn-primary" disabled={jobs.length===0} onClick={()=>setShowAdd(true)}>+ Lägg till kandidat</button>
+      </div>
+      {jobs.length===0 && <div className="error-msg">Skapa en tjänst innan du lägger till kandidater.</div>}
+      {candidates.length === 0
+        ? <div className="empty-state"><div>👤</div><p>Inga kandidater ännu.</p></div>
+        : <div className="card"><table>
+            <thead><tr><th>Namn</th><th>Tjänst</th><th>Steg</th><th>LinkedIn</th><th>Skapad</th><th></th></tr></thead>
+            <tbody>
+              {candidates.map(c=>(
+                <tr key={c.id}>
+                  <td><div style={{display:'flex',alignItems:'center',gap:10}}>
+                    <div className="avatar" style={{background:stageColor(c.stage)}}>{initials(c.full_name)}</div>
+                    <div>
+                      <div style={{fontWeight:600}}>{c.full_name}</div>
+                      <div style={{fontSize:11,color:'var(--muted)'}}>{c.email||''}</div>
+                    </div>
+                  </div></td>
+                  <td>{jobTitle(c.job_id)}</td>
+                  <td><span className={`stage-pill ${stagePillClass(c.stage)}`}>{stageLabel(c.stage)}</span></td>
+                  <td>{c.linkedin_url ? <a href={c.linkedin_url} target="_blank" className="kc-linkedin">LinkedIn ↗</a> : '–'}</td>
+                  <td style={{color:'var(--muted)'}}>{new Date(c.created_at).toLocaleDateString('sv')}</td>
+                  <td style={{display:'flex',gap:8}}>
+                    <button className="btn btn-ghost btn-sm" onClick={()=>setEditing(c)}>Redigera</button>
+                    <button className="btn btn-ghost btn-sm" style={{color:'var(--danger)',borderColor:'var(--danger)'}} onClick={()=>del(c.id)}>Ta bort</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+      }
+      {showAdd && <CandidateModal ownerId={ownerId} jobs={jobs} onClose={()=>setShowAdd(false)} onSave={onRefresh} />}
+      {editing && <CandidateModal candidate={editing} ownerId={ownerId} jobs={jobs} onClose={()=>setEditing(null)} onSave={onRefresh} />}
+    </div>
+  );
+}
+
+function KanbanView({ candidates, jobs, onRefresh, ownerId }) {
+  const [filterJob, setFilterJob] = useState('');
+  const [filterName, setFilterName] = useState('');
+  const [dragging, setDragging] = useState(null);
+  const [showAdd, setShowAdd] = useState(false);
+  const [editing, setEditing] = useState(null);
+
+  const filtered = candidates.filter(c => {
+    const matchJob = !filterJob || c.job_id === filterJob;
+    const matchName = !filterName || c.full_name.toLowerCase().includes(filterName.toLowerCase());
+    return matchJob && matchName;
+  });
+
+  const updateStage = async (id, stage) => {
+    await supabase.from('candidates').update({ stage }).eq('id', id);
+    onRefresh();
+  };
+
+  const onDragOver = (e) => e.preventDefault();
+  const onDrop = (e, stage) => {
+    e.preventDefault();
+    if (dragging) updateStage(dragging, stage);
+    setDragging(null);
+  };
+
+  return (
+    <div>
+      <div className="section-header">
+        <h2 style={{fontSize:24}}>Kanban-vy</h2>
+        <button className="btn btn-primary" disabled={jobs.length===0} onClick={()=>setShowAdd(true)}>+ Lägg till kandidat</button>
+      </div>
+      <div className="filters">
+        <input className="filter-input" placeholder="🔍 Sök kandidatnamn..." value={filterName} onChange={e=>setFilterName(e.target.value)} />
+        <select className="filter-input" style={{width:200}} value={filterJob} onChange={e=>setFilterJob(e.target.value)}>
+          <option value="">Alla tjänster</option>
+          {jobs.map(j=><option key={j.id} value={j.id}>{j.title}</option>)}
+        </select>
+        {(filterName||filterJob) && <button className="btn btn-ghost btn-sm" onClick={()=>{setFilterName('');setFilterJob('');}}>✕ Rensa</button>}
+        <span style={{fontSize:12,color:'var(--muted)',marginLeft:'auto'}}>{filtered.length} kandidater</span>
+      </div>
+      <div className="kanban-wrapper">
+        {STAGES.map(stage => {
+          const cols = filtered.filter(c=>c.stage===stage.id);
+          return (
+            <div key={stage.id} className="kanban-col"
+              onDragOver={onDragOver}
+              onDrop={e=>onDrop(e,stage.id)}
+            >
+              <div className="kanban-col-header">
+                <div style={{display:'flex',alignItems:'center',gap:8}}>
+                  <div className="col-dot" style={{background:stage.color}} />
+                  <span className="kanban-col-title" style={{color:stage.color}}>{stage.label}</span>
+                </div>
+                <span className="kanban-count">{cols.length}</span>
+              </div>
+              <div className="kanban-col-body"
+                style={{minHeight:80, background: dragging ? 'rgba(200,241,53,0.03)' : 'transparent', borderRadius:8, padding:4, transition:'background .15s'}}
+              >
+                {cols.map(c=>(
+                  <div key={c.id} className="kanban-card"
+                    draggable onDragStart={()=>setDragging(c.id)}
+                    onClick={()=>setEditing(c)}
+                  >
+                    <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}>
+                      <div className="avatar" style={{background:stage.color,width:24,height:24,fontSize:10}}>{initials(c.full_name)}</div>
+                      <span className="kc-name">{c.full_name}</span>
+                    </div>
+                    <div className="kc-job">{jobs.find(j=>j.id===c.job_id)?.title||'–'}</div>
+                    {c.linkedin_url && <a href={c.linkedin_url} target="_blank" className="kc-linkedin" onClick={e=>e.stopPropagation()}>LinkedIn ↗</a>}
+                    {c.notes && <div style={{fontSize:11,color:'var(--muted)',marginTop:6,borderTop:'1px solid var(--border)',paddingTop:6}}>{c.notes.slice(0,60)}{c.notes.length>60?'...':''}</div>}
+                  </div>
+                ))}
+                {cols.length===0 && <div style={{padding:'20px 0',textAlign:'center',color:'var(--muted)',fontSize:12}}>Inga kandidater</div>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {showAdd && <CandidateModal ownerId={ownerId} jobs={jobs} onClose={()=>setShowAdd(false)} onSave={onRefresh} />}
+      {editing && <CandidateModal candidate={editing} ownerId={ownerId} jobs={jobs} onClose={()=>setEditing(null)} onSave={onRefresh} />}
+    </div>
+  );
+}
+
+function AdminUsers({ currentUser }) {
+  const [users, setUsers] = useState([]);
+  const [showAdd, setShowAdd] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const load = async () => {
+    setLoading(true);
+    const { data } = await supabase.from('profiles').select('*').order('created_at',{ascending:false});
+    setUsers(data||[]);
+    setLoading(false);
+  };
+  useEffect(()=>{ load(); },[]);
+
+  return (
+    <div>
+      <div className="section-header">
+        <h2 style={{fontSize:24}}>Användare</h2>
+        <button className="btn btn-primary" onClick={()=>setShowAdd(true)}>+ Skapa konto</button>
+      </div>
+      <div className="card">
+        {loading ? <p style={{color:'var(--muted)',padding:20}}>Laddar...</p> :
+        <table>
+          <thead><tr><th>Namn</th><th>E-post</th><th>Roll</th><th>Skapad</th></tr></thead>
+          <tbody>
+            {users.map(u=>(
+              <tr key={u.id}>
+                <td><div style={{display:'flex',alignItems:'center',gap:10}}>
+                  <div className="avatar">{initials(u.full_name||u.email)}</div>
+                  <span style={{fontWeight:600}}>{u.full_name||'–'}</span>
+                  {u.id===currentUser && <span className="badge">Du</span>}
+                </div></td>
+                <td>{u.email}</td>
+                <td><span className={`stage-pill ${u.role==='admin'?'sp-interview':'sp-screen'}`}>{u.role==='admin'?'Admin':'Kund'}</span></td>
+                <td style={{color:'var(--muted)'}}>{new Date(u.created_at).toLocaleDateString('sv')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>}
+      </div>
+      {showAdd && <CreateUserModal onClose={()=>setShowAdd(false)} onSave={load} />}
+    </div>
+  );
+}
+
+// ─── MAIN APP ─────────────────────────────────────────────────────────────────
+function App() {
+  const [configured, setConfigured] = useState(
+    SUPABASE_URL !== 'YOUR_SUPABASE_URL'
+  );
+  const [session, setSession] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [page, setPage] = useState('dashboard');
+  const [jobs, setJobs] = useState([]);
+  const [candidates, setCandidates] = useState([]);
+
+  // Reconfigure supabase if user provides credentials
+  const [sb, setSb] = useState(supabase);
+
+  const configure = (url, key) => {
+    const client = window.supabase.createClient(url, key);
+    setSb(client);
+    setConfigured(true);
+  };
+
+  useEffect(()=>{
+    if (!configured) return;
+    sb.auth.getSession().then(({data:{session}})=>setSession(session));
+    const {data:{subscription}} = sb.auth.onAuthStateChange((_,s)=>setSession(s));
+    return ()=>subscription.unsubscribe();
+  },[configured,sb]);
+
+  useEffect(()=>{
+    if (!session) { setProfile(null); return; }
+    sb.from('profiles').select('*').eq('id',session.user.id).single().then(({data})=>setProfile(data));
+  },[session,sb]);
+
+  const loadData = useCallback(async () => {
+    if (!session) return;
+    const [j, c] = await Promise.all([
+      sb.from('jobs').select('*').order('created_at',{ascending:false}),
+      sb.from('candidates').select('*').order('created_at',{ascending:false})
+    ]);
+    setJobs(j.data||[]);
+    setCandidates(c.data||[]);
+  },[session,sb]);
+
+  useEffect(()=>{ loadData(); },[loadData]);
+
+  const logout = async () => { await sb.auth.signOut(); setPage('dashboard'); };
+
+  if (!configured) return <SetupPrompt onConfigured={configure} />;
+  if (!session) return <Login onLogin={()=>{}} />;
+  if (!profile) return <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100vh',color:'var(--muted)'}}>Laddar profil...</div>;
+
+  const isAdmin = profile.role === 'admin';
+  const navItems = [
+    { id:'dashboard', label:'Översikt', icon:'📊' },
+    { id:'kanban',    label:'Kanban',   icon:'🗂️' },
+    { id:'jobs',      label:'Tjänster', icon:'💼' },
+    { id:'candidates',label:'Kandidater',icon:'👥' },
+    ...(isAdmin ? [{ id:'users', label:'Användare', icon:'🔐' }] : []),
+  ];
+
+  const titles = { dashboard:'Översikt', kanban:'Kanban-vy', jobs:'Tjänster', candidates:'Kandidater', users:'Användare' };
+
+  return (
+    <div className="app">
+      <div className="sidebar">
+        <div className="sidebar-logo">
+          TalentFlow
+          <span style={{display:'block',fontSize:11}}>{isAdmin?'Admin':'Kund'}</span>
+        </div>
+        {navItems.map(n=>(
+          <div key={n.id} className={`nav-item ${page===n.id?'active':''}`} onClick={()=>setPage(n.id)}>
+            <span className="nav-icon">{n.icon}</span>{n.label}
+          </div>
+        ))}
+        <div style={{marginTop:'auto'}}>
+          <div className="user-pill" onClick={logout} title="Logga ut">
+            <div className="avatar">{initials(profile.full_name||profile.email)}</div>
+            <span style={{fontSize:12,maxWidth:130,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{profile.full_name||profile.email}</span>
+            <span style={{color:'var(--muted)',fontSize:12,marginLeft:'auto'}}>↪</span>
+          </div>
+        </div>
+      </div>
+      <div className="main">
+        <div className="topbar">
+          <h2>{titles[page]}</h2>
+          <div style={{display:'flex',gap:12,alignItems:'center'}}>
+            {isAdmin && <span className="badge">ADMIN</span>}
+          </div>
+        </div>
+        {page==='dashboard' && <Dashboard profile={profile} jobs={jobs} candidates={candidates} />}
+        {page==='kanban'    && <KanbanView candidates={candidates} jobs={jobs} onRefresh={loadData} ownerId={session.user.id} />}
+        {page==='jobs'      && <JobsView profile={profile} jobs={jobs} onRefresh={loadData} ownerId={session.user.id} />}
+        {page==='candidates'&& <CandidatesView profile={profile} candidates={candidates} jobs={jobs} onRefresh={loadData} ownerId={session.user.id} />}
+        {page==='users' && isAdmin && <AdminUsers currentUser={session.user.id} />}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
